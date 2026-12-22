@@ -1048,8 +1048,9 @@ refactor_bootfs() {
             "${armbianenv_conf_file}"
     }
 
-    # Update config for model ID 601: x96-max-plus-ultra(s905x4)
-    [[ "${board}" == "x96-max-plus-ultra" && -f "${BOOT_CONF}" ]] && {
+    # Point the devmfc boot chain (BOOT_CONF=boot.config) at the kernel: its bootscript loads vmlinuz-${release}
+    # Model ID 601: x96-max-plus-ultra(s905x4), 602: magicsee-n5-max-x4(s905x4)
+    [[ "${BOOT_CONF}" == "boot.config" && -f "${BOOT_CONF}" ]] && {
         sed -i \
             -e "s|^release=.*|release=${kernel_name}|g" \
             "${BOOT_CONF}"
