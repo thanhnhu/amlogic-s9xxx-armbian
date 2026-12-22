@@ -756,9 +756,11 @@ update_deb_kernel() {
     sed -i "s|^DOWNLOAD_TYPE=.*|DOWNLOAD_TYPE='${download_type}'|g" ${ophub_release_file}
     sed -i "s|^KERNEL_SIGNATURE=.*|KERNEL_SIGNATURE='${kernel_signature}'|g" ${ophub_release_file}
 
-    # Update config for model ID 601: X96-Max-Plus-Ultra(s905x4)
-    if [[ "${MODEL_ID}" == "601" && -f "/boot/${BOOT_CONF}" ]]; then
-        sed -i "s|^release=.*|release=${kernel_name}|g" /boot/${BOOT_CONF}
+    # Point the devmfc boot chain at the new kernel: its bootscript loads vmlinuz-${release}
+    # from /boot/boot.config (model ID 601: X96-Max-Plus-Ultra, 602: Magicsee-N5-Max-X4).
+    # Checked by file, not BOOT_CONF: armbian-install rewrites BOOT_CONF on eMMC.
+    if [[ -f "/boot/boot.config" ]]; then
+        sed -i "s|^release=.*|release=${kernel_name}|g" /boot/boot.config
     fi
 
     # Restore the DTB files if necessary
@@ -859,9 +861,9 @@ update_tar_kernel() {
     sed -i "s|^DOWNLOAD_TYPE=.*|DOWNLOAD_TYPE='${download_type}'|g" ${ophub_release_file}
     sed -i "s|^KERNEL_SIGNATURE=.*|KERNEL_SIGNATURE='${kernel_signature}'|g" ${ophub_release_file}
 
-    # Update config for model ID 601: X96-Max-Plus-Ultra(s905x4)
-    if [[ "${MODEL_ID}" == "601" && -f "/boot/${BOOT_CONF}" ]]; then
-        sed -i "s|^release=.*|release=${kernel_name}|g" /boot/${BOOT_CONF}
+    # Point the devmfc boot chain at the new kernel (see update_deb_kernel)
+    if [[ -f "/boot/boot.config" ]]; then
+        sed -i "s|^release=.*|release=${kernel_name}|g" /boot/boot.config
     fi
 
     # Restore the DTB files if necessary
@@ -1113,6 +1115,9 @@ sos_kernel() {
         # Adjust the initrd_addr value to 0x15000000
         [[ -f "boot.ini" ]] && sed -i "s|^setenv initrd_addr.*|setenv initrd_addr 0x15000000|g" boot.ini
         [[ -f "boot-emmc.ini" ]] && sed -i "s|^setenv initrd_addr.*|setenv initrd_addr 0x15000000|g" boot-emmc.ini
+
+        # Point the devmfc boot chain at the rescued kernel (see update_deb_kernel)
+        [[ -f "boot.config" ]] && sed -i "s|^release=.*|release=${system_kernel}|g" boot.config
     else
         error_msg "(1/3) The [ ${rescue_path}/bootfs ] folder does not exist, stop rescuing."
     fi
