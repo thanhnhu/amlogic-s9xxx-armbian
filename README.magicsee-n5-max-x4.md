@@ -152,22 +152,23 @@ Before using any new `kernel_s905x4` version, check its `config-*` for those thr
 
 ## Status
 
-Tested on the box from USB, image `26.11.0`, kernel `6.18.59-meson64`:
+Tested on the box with kernel `6.18.59-meson64`: image `26.11.0` from USB, image `27.02.0` from RAM and then from the eMMC (since 2026-12-23):
 
 | Item | Status |
 |---|---|
 | Boot from USB, `/boot` = the USB's own partition | ✅ |
+| Run from RAM, install on the eMMC without USB (`magicsee/ramtest`) | ✅ `27.02.0`: installs in about 3 minutes, boots from the eMMC in under a minute. How to: [FLOW section D2](FLOW.magicsee-n5-max-x4.md#d2-run-from-ram-and-install-on-the-emmc-without-usb) |
 | Model DB `602`, `different-files`, `rebuild` | ✅ (the `26.11.0` image used the tag `magicsee/6.18.y`) |
 | Kernel bundle | ✅ `6.18.59` (published as `kernel_magicsee` for `26.11.0`, as `kernel_s905x4` from `27.02.0` on); ⚠️ never use ophub `6.18.63` (see above) |
 | Kernel upgrade (`armbian-update`) | ⚠️ broken on `26.11.0` (tag `magicsee` rejected, `boot.config` not updated); fixed on branch `27.02.0`, not tested on the box yet |
 | Ethernet | ✅ |
-| WiFi (`aml_sdio` + `vlsicomm` from wifi-amlogic-w1) | ✅ 5 GHz associates directly after a cold boot; 12/12 connect/disconnect cycles, scan stress, shutdown while connected, no oops |
+| WiFi (`aml_sdio` + `vlsicomm` from wifi-amlogic-w1) | ✅ 5 GHz associates directly after a cold boot; 12/12 connect/disconnect cycles, scan stress, shutdown while connected, no oops. Needs the driver from commit `3a0d4bd` on (`kernel_s905x4` bundle and `27.02.0` image published since 2026-12-23); older ones can oops with the `fq` qdisc, the Armbian default |
 | BT W155S1 (patched `hci_uart`) | ✅ `hci0` UP, `fw_version: date = 52.26`, no timeouts |
 | IR + stock remote keymap | ✅ `rc0` NEC, keymap loaded by `ir-keytable` |
 | Power LED | ✅ `/sys/class/leds/power`, polarity not checked |
 | Front panel | ✅ clock with blinking colon (`magicsee-panel`) |
 | CPU frequency scaling | ⚠️ none: the DTB has no `cpu-supply`, CPU stays at the boot clock (same DTB base as devmfc) |
-| eMMC install (`armbian-install`) | ⚠️ not tested; reported to break boot on the X96 (PR #3776) |
+| eMMC install with `armbian-install` | ❌ do not use it on this box: it repartitions from 68 MiB, over the u-boot environment at 116 MiB that holds the boot order of the devmfc multiboot. Use `magicsee/ramtest` |
 | Audio | ❌ not supported by the SC2 DTS yet |
 
 ---
@@ -179,6 +180,7 @@ README.magicsee-n5-max-x4{,.vi}.md            # this README (EN / VI)
 FLOW.magicsee-n5-max-x4{,.vi}.md              # build / flash / kernel upgrade flow (EN / VI)
 magicsee/build-kernel-bundle.sh               # flow A: builds the kernel bundle (fork release kernel_s905x4)
 magicsee/build-image-post.sh                  # flow B3: bluez, ir-keytable, keymap, holds, /boot UUID
+magicsee/ramtest/                             # run the ROM from RAM, install it on the eMMC without USB (FLOW section D2)
 .github/workflows/build-magicsee.yml          # flows A + B on GitHub Actions (arm64 runner)
 magicsee/patches/<repo>/*.patch              # build-time fixes for the driver repos
 magicsee/dts/                                 # DTS source + Android DTB dump (not in the image)

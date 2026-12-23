@@ -1,0 +1,6 @@
+[Unit]
+Description=End the RAM trial and return to the installed system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl reboot

@@ -183,8 +183,57 @@ systemctl status magicsee-panel                        # VFD hiện giờ
 cat /sys/class/thermal/thermal_zone*/temp
 ```
 
-4. Ổn định rồi mới cài lên eMMC (`armbian-install`). Trước đó backup eMMC hiện tại (Debian devmfc):
+4. Ổn định rồi mới cài lên eMMC, theo [mục D2](#d2-chạy-thử-từ-ram-và-cài-lên-emmc-không-cần-usb), không dùng `armbian-install`. Trước đó backup eMMC hiện tại (Debian devmfc):
    `dd if=/dev/mmcblk1 bs=4M status=progress | gzip -1 > emmc_debian_backup.img.gz`
+
+---
+
+## D2. Chạy thử từ RAM và cài lên eMMC, không cần USB
+
+Bộ [`magicsee/ramtest`](magicsee/ramtest) chạy ROM mới hoàn toàn trong RAM mà không đụng tới hệ đang cài. Thấy ổn thì cài thẳng ROM đó lên eMMC từ hệ trên RAM.
+
+**Đừng dùng `armbian-install` trên box này.** Với S905X4, lệnh đó chia lại phân vùng từ 68 MiB, đè lên vùng biến của u-boot ở 116 MiB, nơi lưu thứ tự khởi động của multiboot devmfc.
+
+Điều kiện:
+
+- Box đang boot từ eMMC qua multiboot của devmfc, và `/etc/fw_env.config` trỏ đúng vùng biến u-boot: `/dev/mmcblk1 0x7400000 0x10000 0x200`.
+- eMMC có đúng hai phân vùng: FAT (`/boot`) và ext4 (`/`), còn trống khoảng 1,5 GB.
+- Đăng nhập SSH vào box bằng khoá.
+
+Tạo bộ nạp trên máy build arm64, rồi chép thư mục `kit` lên box:
+
+```bash
+sudo ./magicsee/ramtest/build-ramtest.sh build/output/images/Armbian_*_magicsee-n5-max-x4_*.img.gz ~/ramtest-out
+```
+
+Trên hệ đang cài:
+
+```bash
+./kit/ramtest.sh install     # chép bộ nạp vào /boot và /ramtest
+./kit/ramtest.sh selftest    # chỉ lần đầu: thử cờ khởi động một lần của u-boot, rồi reboot
+./kit/ramtest.sh arm         # lần boot tới chạy ROM trong RAM, lần sau nữa về lại hệ đang cài
+reboot
+```
+
+Trong hệ trên RAM (cùng IP, khoá SSH và mật khẩu root với hệ đang cài; sau 30 phút tự quay về hệ đó):
+
+```bash
+ramtest-keep                             # ở lại, không tự quay về
+/.ramtest/ram/ramtest.sh flash           # chỉ xem: sẽ cài gì, vào đâu
+/.ramtest/ram/ramtest.sh flash --erase   # XOÁ hệ trên eMMC và cài ROM, khoảng 3 phút
+reboot
+```
+
+Trên hệ mới, khi mọi thứ đã chạy đúng:
+
+```bash
+/ramtest/ramtest.sh confirm              # hệ trên eMMC lại là hệ khởi động mặc định
+```
+
+- Trước khi `confirm`, hệ trên RAM là hệ khởi động mặc định. Mất điện lúc đang cài, hoặc hệ mới không lên, thì rút điện cắm lại là có hệ trên RAM để cài lại. Chỉ khoảng 20 giây sau khi format mà mất điện thì mới phải cứu bằng USB.
+- Muốn khởi động lại hệ mới khi chưa `confirm`: chạy `fw_setenv onetime_boot_order emmc` trước.
+- Bảng phân vùng, bootloader, khoá SSH, mật khẩu root, múi giờ và địa chỉ MAC được giữ nguyên. Ứng dụng và cấu hình của chúng thì không: phải tự sao lưu trước.
+- Dùng ổn rồi thì `/ramtest/ramtest.sh remove` xoá bộ nạp, lấy lại khoảng 700 MB.
 
 ---
 

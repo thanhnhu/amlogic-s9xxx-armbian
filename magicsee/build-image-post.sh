@@ -147,4 +147,5 @@ trap - EXIT
 
 log "Compressing"
 if command -v pigz >/dev/null; then pigz -f "${IMG}"; else gzip -f "${IMG}"; fi
-sha256sum "${IMG}.gz" | tee "${IMG}.gz.sha256"
+# The bare file name, so that "sha256sum -c" works wherever the image is downloaded to
+(cd "$(dirname "${IMG}")" && sha256sum "$(basename "${IMG}").gz") | tee "${IMG}.gz.sha256"

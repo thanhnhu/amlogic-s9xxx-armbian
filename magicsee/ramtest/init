@@ -1,0 +1,72 @@
+#!/bin/busybox sh
+# /init of the RAM trial: copy the squashfs from the eMMC to RAM, release the eMMC, boot from an overlay.
+/bin/busybox mkdir -p /proc /sys /dev /src /ram /ro /rw /new
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+
+log() { echo "<4>ramtest: $*" > /dev/kmsg; echo "ramtest: $*" > /dev/console; }
+# The one-time flag is already cleared, so a reboot goes back to the installed system
+fail() { log "FAILED: $*; rebooting in 20 s"; sleep 20; sync; reboot -f; sleep 60; echo b > /proc/sysrq-trigger; }
+
+log "initramfs started"
+while read -r m; do
+    insmod "/modules/$m" || log "cannot load $m"
+done < /modules/order
+
+found=""
+for i in $(seq 1 60); do
+    for d in /sys/class/block/*; do
+        n="${d##*/}"
+        [ -e "$d/partition" ] || continue
+        # Keep the kernel from writing to the eMMC at all (undo: echo 0 > /sys/block/mmcblkN/force_ro)
+        parent="$(basename "$(readlink -f "$d/..")")"
+        if [ -e "/sys/block/$parent/force_ro" ]; then echo 1 > "/sys/block/$parent/force_ro"; fi
+        mount -t ext4 -o ro,noload "/dev/$n" /src 2>/dev/null || continue
+        if [ -f /src/ramtest/rootfs.squashfs ]; then found="$n"; break 2; fi
+        umount /src
+    done
+    sleep 0.5
+done
+[ -n "$found" ] || fail "no partition with /ramtest/rootfs.squashfs"
+
+log "copying from $found to RAM"
+mount -t tmpfs -o size=900m,mode=700 tmpfs /ram || fail "tmpfs"
+cp -a /src/ramtest/. /ram/ || fail "copy"
+umount /src || fail "umount eMMC"
+(cd /ram && sha256sum -c rootfs.sha256) || fail "checksum of the squashfs"
+
+mount -t squashfs -o ro,loop /ram/rootfs.squashfs /ro || fail "squashfs"
+mount -t tmpfs -o size=55%,mode=755 tmpfs /rw || fail "tmpfs for changes"
+mkdir /rw/upper /rw/work
+mount -t overlay -o lowerdir=/ro,upperdir=/rw/upper,workdir=/rw/work overlay /new || fail "overlay"
+
+log "adapting the root filesystem"
+echo "tmpfs /tmp tmpfs defaults,nosuid 0 0" > /new/etc/fstab
+# These resize partitions, replace the SSH host keys, or only make sense on a real disk
+rm -f /new/root/.no_rootfs_resize /new/root/.not_logged_in_yet
+# (systemd drives the watchdog here, see system.conf.d: the daemon disarms it before a reboot)
+for u in armbian-resize-filesystem armbian-firstrun armbian-firstrun-gui armbian-ramlog unattended-upgrades watchdog wd_keepalive; do
+    ln -sf /dev/null "/new/etc/systemd/system/$u.service"
+done
+for u in apt-daily apt-daily-upgrade fstrim e2scrub_all; do ln -sf /dev/null "/new/etc/systemd/system/$u.timer"; done
+cp -a /extra/. /new/
+if [ -f /ram/overlay.tar ]; then tar -xf /ram/overlay.tar -C /new || log "overlay.tar not applied"; fi
+# The root password of the installed system, not the default of the ROM, and it is needed on the consoles too
+if [ -s /ram/root.shadow ]; then
+    grep -v '^root:' /new/etc/shadow > /others
+    cat /ram/root.shadow /others > /new/etc/shadow
+    rm -f /others /new/etc/systemd/system/getty@*.service.d/override.conf \
+        /new/etc/systemd/system/serial-getty@*.service.d/override.conf
+fi
+
+mkdir -p /new/.ramtest/ram /new/.ramtest/ro /new/.ramtest/rw
+mount --move /ram /new/.ramtest/ram
+mount --move /ro /new/.ramtest/ro
+mount --move /rw /new/.ramtest/rw
+mount --move /dev /new/dev
+umount /sys /proc
+echo "<4>ramtest: starting systemd" > /new/dev/kmsg
+exec switch_root /new /sbin/init

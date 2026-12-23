@@ -1,0 +1,8 @@
+#!/bin/sh
+echo
+echo " RAM TRIAL: nothing is saved, the eMMC is read-only."
+if systemctl is-active -q ramtest-return.timer; then
+    echo " Reboots to the installed system 30 minutes after boot. To stay: ramtest-keep"
+fi
+echo " To install this ROM on the eMMC: /.ramtest/ram/ramtest.sh flash"
+echo

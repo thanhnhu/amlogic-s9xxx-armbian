@@ -183,8 +183,57 @@ systemctl status magicsee-panel                        # front panel shows the t
 cat /sys/class/thermal/thermal_zone*/temp
 ```
 
-4. Install to eMMC (`armbian-install`) only once it is stable. Back up the current eMMC (devmfc Debian) first:
+4. Install to the eMMC only once it is stable, as described in [section D2](#d2-run-from-ram-and-install-on-the-emmc-without-usb), not with `armbian-install`. Back up the current eMMC (devmfc Debian) first:
    `dd if=/dev/mmcblk1 bs=4M status=progress | gzip -1 > emmc_debian_backup.img.gz`
+
+---
+
+## D2. Run from RAM and install on the eMMC, without USB
+
+The [`magicsee/ramtest`](magicsee/ramtest) kit runs a new ROM entirely from RAM and leaves the installed system alone. When the ROM is good, it is installed on the eMMC from there.
+
+**Do not use `armbian-install` on this box.** On S905X4 it repartitions from 68 MiB, over the u-boot environment at 116 MiB that holds the boot order of the devmfc multiboot.
+
+Requirements:
+
+- The box boots from the eMMC through the devmfc multiboot, and `/etc/fw_env.config` points at the u-boot environment: `/dev/mmcblk1 0x7400000 0x10000 0x200`.
+- The eMMC has exactly two partitions, FAT (`/boot`) and ext4 (`/`), with about 1.5 GB free.
+- You log in to the box over SSH with a key.
+
+Build the kit on the arm64 host, then copy the `kit` folder to the box:
+
+```bash
+sudo ./magicsee/ramtest/build-ramtest.sh build/output/images/Armbian_*_magicsee-n5-max-x4_*.img.gz ~/ramtest-out
+```
+
+On the installed system:
+
+```bash
+./kit/ramtest.sh install     # copy the kit to /boot and /ramtest
+./kit/ramtest.sh selftest    # first time only: test u-boot's one-time boot flag, then reboot
+./kit/ramtest.sh arm         # the next boot runs the ROM from RAM, the one after it the installed system
+reboot
+```
+
+In the RAM system (same IP, SSH keys and root password as the installed one; it returns to that one after 30 minutes):
+
+```bash
+ramtest-keep                             # stay, do not return automatically
+/.ramtest/ram/ramtest.sh flash           # only show what would be installed, and where
+/.ramtest/ram/ramtest.sh flash --erase   # ERASE the system on the eMMC and install the ROM, about 3 minutes
+reboot
+```
+
+On the new system, once everything works:
+
+```bash
+/ramtest/ramtest.sh confirm              # the system on the eMMC is the default boot again
+```
+
+- Until `confirm`, the RAM system is the default boot. If the power fails during the installation, or the new system does not come up, switch the power off and on and install again from the RAM system. Only a power cut in the first 20 seconds or so after formatting needs a USB stick.
+- To reboot the new system before `confirm`, run `fw_setenv onetime_boot_order emmc` first.
+- The partition table, bootloader, SSH keys, root password, time zone and MAC address are kept. Applications and their settings are not: back them up yourself.
+- When all is well, `/ramtest/ramtest.sh remove` deletes the kit and frees about 700 MB.
 
 ---
 

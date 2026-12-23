@@ -152,22 +152,23 @@ Trước khi dùng bất kỳ bản `kernel_s905x4` mới nào, kiểm tra `conf
 
 ## Trạng thái
 
-Đã thử trên box, chạy từ USB, image `26.11.0`, kernel `6.18.59-meson64`:
+Đã thử trên box với kernel `6.18.59-meson64`: image `26.11.0` chạy từ USB, image `27.02.0` chạy từ RAM rồi từ eMMC (từ 23/12/2026):
 
 | Hạng mục | Trạng thái |
 |---|---|
 | Boot từ USB, `/boot` = phân vùng của chính USB | ✅ |
+| Chạy thử từ RAM, cài lên eMMC không cần USB (`magicsee/ramtest`) | ✅ `27.02.0`: cài mất khoảng 3 phút, boot từ eMMC dưới 1 phút. Cách làm: [FLOW mục D2](FLOW.magicsee-n5-max-x4.vi.md#d2-chạy-thử-từ-ram-và-cài-lên-emmc-không-cần-usb) |
 | Model DB `602`, `different-files`, `rebuild` | ✅ (image `26.11.0` dùng tag `magicsee/6.18.y`) |
 | Kernel bundle | ✅ `6.18.59` (publish dưới tên `kernel_magicsee` cho `26.11.0`, từ `27.02.0` là `kernel_s905x4`); ⚠️ không dùng `6.18.63` của ophub (xem bên trên) |
 | Nâng kernel (`armbian-update`) | ⚠️ hỏng trên `26.11.0` (tag `magicsee` bị từ chối, `boot.config` không được cập nhật); đã sửa trên branch `27.02.0`, chưa thử trên box |
 | Ethernet | ✅ |
-| WiFi (`aml_sdio` + `vlsicomm` từ wifi-amlogic-w1) | ✅ vào thẳng 5 GHz sau khi khởi động nguội; 12/12 chu kỳ kết nối/ngắt, quét liên tục, tắt máy khi đang kết nối, không Oops |
+| WiFi (`aml_sdio` + `vlsicomm` từ wifi-amlogic-w1) | ✅ vào thẳng 5 GHz sau khi khởi động nguội; 12/12 chu kỳ kết nối/ngắt, quét liên tục, tắt máy khi đang kết nối, không Oops. Cần driver từ commit `3a0d4bd` (bundle `kernel_s905x4` và image `27.02.0` đăng từ 23/12/2026); bản cũ hơn có thể Oops khi qdisc là `fq`, mặc định của Armbian |
 | BT W155S1 (`hci_uart` đã patch) | ✅ `hci0` UP, `fw_version: date = 52.26`, không timeout |
 | IR + keymap remote gốc | ✅ `rc0` NEC, `ir-keytable` đã nạp keymap |
 | Power LED | ✅ `/sys/class/leds/power`, chưa kiểm tra polarity |
 | VFD | ✅ đồng hồ với dấu `:` nhấp nháy (`magicsee-panel`) |
 | CPU tự đổi xung | ⚠️ không có: DTB thiếu `cpu-supply`, CPU chạy ở xung lúc boot (cùng gốc DTB với devmfc) |
-| Cài lên eMMC (`armbian-install`) | ⚠️ chưa thử; có báo cáo làm X96 không boot được (PR #3776) |
+| Cài lên eMMC bằng `armbian-install` | ❌ đừng dùng trên box này: lệnh đó chia lại phân vùng từ 68 MiB, đè lên vùng biến của u-boot ở 116 MiB, nơi lưu thứ tự khởi động của multiboot devmfc. Dùng `magicsee/ramtest` |
 | Audio | ❌ DTS SC2 chưa hỗ trợ |
 
 ---
@@ -179,6 +180,7 @@ README.magicsee-n5-max-x4{,.vi}.md            # README box (EN / VI)
 FLOW.magicsee-n5-max-x4{,.vi}.md              # quy trình build / flash / nâng kernel (EN / VI)
 magicsee/build-kernel-bundle.sh               # quy trình A: tạo kernel bundle (release kernel_s905x4 của fork)
 magicsee/build-image-post.sh                  # quy trình B3: bluez, ir-keytable, keymap, hold, /boot theo UUID
+magicsee/ramtest/                             # chạy thử ROM từ RAM, cài lên eMMC không cần USB (FLOW mục D2)
 .github/workflows/build-magicsee.yml          # quy trình A + B trên GitHub Actions (runner arm64)
 magicsee/patches/<repo>/*.patch              # bản sửa lúc build cho các repo driver
 magicsee/dts/                                 # source DTS + dump DTB Android (không vào image)

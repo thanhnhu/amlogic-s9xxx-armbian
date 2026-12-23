@@ -1,0 +1,9 @@
+[Unit]
+Description=Return to the installed system unless ramtest-keep is run
+
+[Timer]
+OnBootSec=30min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

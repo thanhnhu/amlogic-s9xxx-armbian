@@ -1,0 +1,12 @@
+# RAM trial of a new ROM. Loaded by "run cmd_boot_ramtest" (see ramtest.sh). One line per statement, max 4 KB.
+echo "ramtest: loading the RAM trial"
+setenv os_addr 0x02000000
+setenv dtb_addr 0x04000000
+setenv rd_addr 0x13000000
+setenv fdt_high 0xffffffff
+setenv ramtest_ok
+setenv bootargs "@BOOTARGS@"
+${cmd_read} ${dtb_addr} ramtest/box.dtb && ${cmd_read} ${rd_addr} ramtest/uInitrd && ${cmd_read} ${os_addr} ramtest/vmlinuz && setenv ramtest_ok 1
+test "${ramtest_ok}" = "1" && fdt addr ${dtb_addr} && fdt resize 131072
+test "${ramtest_ok}" = "1" && booti ${os_addr} ${rd_addr} ${dtb_addr}
+echo "ramtest: could not start the RAM trial"
